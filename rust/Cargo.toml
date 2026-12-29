@@ -1,0 +1,27 @@
+[package]
+name = "skyxi-direct"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "skyxi_direct"
+crate-type = ["staticlib", "rlib"]
+
+# idevice dipin ke rev yang sama dengan Autopilot (droidrun/ios-autopilot @8cfd071).
+# Fitur dipangkas untuk probe iOS 17: tanpa cryptexd (iOS 26.4+), tanpa
+# usbmuxd/core_device_proxy (itu untuk tool pairing di komputer, bukan di
+# dalam app). display_stream TERPAKSA dipertahankan: modul core_device::hid
+# (IndigoHidClient) di-gate fitur itu di idevice; stream videonya sendiri
+# tidak pernah dibuka (membuka stream mematikan mikrofon semua app).
+[dependencies]
+idevice = { git = "https://github.com/jkcoxson/idevice", rev = "49e95846aede47a819177fcd51fcfbf92f1087a1", default-features = false, features = [
+  "ring", "rsd", "core_device", "display_stream", "tunnel_tcp_stack", "remote_pairing",
+  "mobile_image_mounter", "tss",
+] }
+tokio = { version = "1.43", features = ["rt-multi-thread", "time", "macros", "net", "sync"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"
