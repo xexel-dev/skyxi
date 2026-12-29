@@ -1,0 +1,50 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["SkyXi/**", "rust/**", "project.yml", ".github/workflows/build-ipa.yml"]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust aarch64-apple-ios
+        run: |
+          rustup target add aarch64-apple-ios
+          IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --locked --lib \
+            --target aarch64-apple-ios --manifest-path rust/Cargo.toml
+      - name: XcodeGen + build unsigned
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project SkyXi.xcodeproj -scheme SkyXi \
+            -configuration Release -sdk iphoneos \
+            SYMROOT=$PWD/build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 build
+      - name: Package and verify IPA
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build -type d -name "*.app" | head -n 1)
+          test -n "$APP_PATH"
+          MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP_PATH/Info.plist")
+          echo "MinimumOSVersion: $MIN_OS"
+          test "$MIN_OS" = "17.0"
+          file "$APP_PATH/SkyXi" | grep -q "arm64"
+          if otool -L "$APP_PATH/SkyXi" | grep -E "@rpath/libskyxi|libskyxi.*\.dylib"; then
+            echo "ERROR: biner mencari dylib Rust, harusnya staticlib"
+            exit 1
+          fi
+          rm -rf Payload SkyXi-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr SkyXi-unsigned.ipa Payload
+          ls -lh SkyXi-unsigned.ipa
+          shasum -a 256 SkyXi-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyXi-unsigned-ipa
+          path: SkyXi-unsigned.ipa
+          retention-days: 30
