@@ -1,0 +1,6 @@
+build/
+Payload/
+*.ipa
+rust/target/
+SkyXi.xcodeproj/
+.DS_Store

@@ -1,0 +1,73 @@
+workflows:
+  skyxi-unsigned-ipa:
+    name: SkyXi unsigned IPA (iOS 17)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    cache:
+      cache_paths:
+        - $HOME/.cargo/registry
+        - $HOME/.cargo/git
+        - rust/target
+    scripts:
+      - name: Build Rust core (aarch64-apple-ios)
+        script: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustc --version
+          rustup target add aarch64-apple-ios
+          IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --locked --lib \
+            --target aarch64-apple-ios \
+            --manifest-path rust/Cargo.toml
+          ls -lh rust/target/aarch64-apple-ios/release/libskyxi_direct.a
+      - name: Install XcodeGen and generate project
+        script: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+      - name: Build SkyXi unsigned
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project SkyXi.xcodeproj \
+            -scheme SkyXi \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT=$PWD/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
+            build
+      - name: Package and verify IPA
+        script: |
+          set -euo pipefail
+          APP_PATH=$(find build -type d -name "*.app" | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist"
+          MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP_PATH/Info.plist")
+          echo "MinimumOSVersion: $MIN_OS"
+          test "$MIN_OS" = "17.0"
+          BIN="$APP_PATH/SkyXi"
+          file "$BIN"
+          file "$BIN" | grep -q "arm64"
+          if otool -L "$BIN" | grep -E "@rpath/libskyxi|libskyxi.*\.dylib"; then
+            echo "ERROR: biner mencari dylib Rust, harusnya staticlib"
+            exit 1
+          fi
+          rm -rf Payload SkyXi-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr SkyXi-unsigned.ipa Payload
+          ls -lh SkyXi-unsigned.ipa
+          shasum -a 256 SkyXi-unsigned.ipa
+    artifacts:
+      - SkyXi-unsigned.ipa

@@ -1,0 +1,23 @@
+SkyXi
+=====
+
+Transport kontrol HP (rust/src/link.rs, rust/src/ddi.rs, rust/src/lib.rs,
+rust/include/skyxi_direct.h, SkyXi/PairingPort.swift, SkyXi/DiskImage.swift,
+SkyXi/HidKeys.swift, dan pola SkyXi/DirectBridge.swift) diadaptasi dari
+droidrun/ios-autopilot @8cfd071, lisensi MIT:
+
+  Copyright (c) 2025 Niels Schmidt
+
+Teks lisensi MIT lengkap ada di file LICENSE. Perubahan dari aslinya: nama dan
+prefix FFI SkyXi/sx_, deployment target iOS 17.0, tunnel eksternal LocalDevVPN
+(bukan Network Extension bawaan), DDI personalized saja (tanpa cryptex),
+job services/screenshot/launch, pair-setup dari dalam app, UI probe Bahasa
+Indonesia.
+
+Library Rust idevice (jkcoxson/idevice, rev
+49e95846aede47a819177fcd51fcfbf92f1087a1) dipakai sebagai dependency,
+lisensi MIT, Copyright (c) Jackson Coxson.
+
+Developer disk image diunduh app saat runtime dari
+doronz88/DeveloperDiskImage (pin 76b9671, dicek SHA-256); image itu sendiri
+milik Apple dan ditandatangani Apple untuk perangkat ini saat mount.
