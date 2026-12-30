@@ -14,8 +14,12 @@ App sideload tidak bisa melihat/menyentuh app lain. SkyXi memakai layanan
 developer iPhone itu sendiri (yang biasa dipakai Xcode dari Mac), dicapai dari
 HP sendiri lewat tunnel lokal:
 
-- **LocalDevVPN** (App Store, gratis) sebagai tunnel lokal `10.7.0.1` —
-  menggantikan Network Extension bawaan yang butuh team berbayar.
+- **Loopback eksternal** sebagai tunnel lokal `10.7.0.1` — LocalDevVPN bila
+  sudah terinstall (sudah dicabut dari App Store Desember 2026, jangan
+  dihapus), atau Clash Mi gratis + profil Loopback
+  (`https://iamgasgass.github.io/iLoaderX/Loopback.yaml`). Menggantikan
+  Network Extension bawaan yang butuh team berbayar. WireGuard sendirian
+  tidak bisa: SkyXi belum menjawab sebagai peer tunnel-nya.
 - **RemotePairing file** sebagai kunci pairing. Ini file RemotePairing,
   **bukan** lockdown pairing file SideStore/StikDebug; tidak bisa saling ganti.
   Isinya kunci kontrol penuh HP: jangan dibagikan, jangan di-log.
@@ -32,18 +36,19 @@ Transport diadaptasi dari [droidrun/ios-autopilot](https://github.com/droidrun/i
 
 ## Setup di HP
 
-1. Install **LocalDevVPN** dari App Store.
+1. Siapkan loopback: LocalDevVPN bila sudah ada, atau Clash Mi + profil Loopback.
 2. Nyalakan **Developer Mode**: Settings → Privacy & Security → Developer Mode
    (muncul setelah app sideload pertama terpasang), lalu restart bila diminta.
 3. Install `SkyXi-unsigned.ipa` lewat AltStore/SideStore.
-4. Nyalakan LocalDevVPN, Wi-Fi on, HP jangan dikunci.
+4. Nyalakan loopback-nya, Wi-Fi on, HP jangan dikunci.
 
 ## Urutan tes probe
 
 1. **Pairing dari HP ini** — uji paling rawan duluan. Tekan tombolnya; kalau HP
    menampilkan Trust/PIN, jawab. Sukses = pairing file tersimpan. Gagal =
-   catat log-nya; fallback-nya pairing file dibuat di komputer lalu diimpor
-   lewat tombol **Impor pairing file dari Files**.
+   catat log-nya; fallback-nya pairing file dibuat di komputer, dipindah ke
+   **Files > On My iPhone > SkyXi**, lalu tombol **Deteksi file di folder
+   SkyXi** dan pencet nama file-nya (cara Code2Video, tanpa file picker).
 2. **Connect** — pertama kali download DDI + mount bisa ~1 menit. Log harus
    menampilkan daftar layanan RSD sebelum/sesudah mount, dan layanan
    `com.apple.coredevice.hid.indigo` harus ada sesudahnya.
