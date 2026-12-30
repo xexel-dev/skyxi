@@ -18,7 +18,23 @@ struct ContentView: View {
                 }
 
                 Section("Pairing") {
-                    Button("Impor pairing file dari Files") { importing = true }
+                    Text("Pindahkan pairing file ke Files > On My iPhone > SkyXi, lalu deteksi. Pencet nama file-nya untuk memakai.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Deteksi file di folder SkyXi") { model.detectFiles() }
+                    ForEach(model.detectedFiles) { file in
+                        Button {
+                            model.useDetected(file)
+                        } label: {
+                            HStack {
+                                Text(file.name)
+                                Spacer()
+                                Text("\(file.size) byte")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Button("Pilih file manual (picker)") { importing = true }
                     TextField("PIN (kosong = 000000)", text: $model.pinText)
                         .keyboardType(.numberPad)
                     Button("Pairing dari HP ini") { model.pairHere() }
@@ -28,7 +44,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Section("Koneksi (LocalDevVPN harus nyala)") {
+                Section("Koneksi (loopback LocalDevVPN/Clash Mi harus nyala)") {
                     TextField("IP tunnel", text: $model.ip)
                         .keyboardType(.decimalPad)
                         .autocorrectionDisabled()
@@ -81,6 +97,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("SkyXi Probe")
+            .onAppear { model.detectFiles() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
                 if case .success(let url) = result {
                     model.importPairing(from: url)

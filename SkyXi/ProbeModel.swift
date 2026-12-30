@@ -18,12 +18,23 @@ final class ProbeModel: ObservableObject {
     @Published var screenshotMs: Int?
     @Published var services: [String] = []
     @Published var logLines: [String] = []
+    @Published var detectedFiles: [DetectedFile] = []
+
+    struct DetectedFile: Identifiable {
+        let url: URL
+        let size: Int
+        var id: String { url.path }
+        var name: String { url.lastPathComponent }
+    }
 
     private let bridge = DirectBridge()
 
-    /// Pairing file di Documents, dikecualikan dari backup, tidak pernah di-log isinya.
+    /// Pairing file di Application Support (bukan folder SkyXi yang terlihat
+    /// di Files), dikecualikan dari backup, tidak pernah di-log isinya.
     var pairingURL: URL {
-        URL.documentsDirectory.appending(path: "pairing.plist")
+        let dir = URL.applicationSupportDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "pairing.plist")
     }
 
     var pairingExists: Bool {
@@ -34,8 +45,14 @@ final class ProbeModel: ObservableObject {
         bridge.onNote = { [weak self] text in
             Task { @MainActor in self?.log("rust: \(text)") }
         }
-        log("SkyXi probe siap. Nyalakan LocalDevVPN + Developer Mode, HP jangan dikunci.")
-        log(pairingExists ? "Pairing file: ada" : "Pairing file: belum ada (impor atau pairing dari HP ini)")
+        // Migrasi pairing lama dari Documents (versi 0.1.0) ke Application Support.
+        let legacy = URL.documentsDirectory.appending(path: "pairing.plist")
+        if !pairingExists, FileManager.default.fileExists(atPath: legacy.path) {
+            try? FileManager.default.moveItem(at: legacy, to: pairingURL)
+        }
+        log("SkyXi probe siap. Nyalakan loopback (LocalDevVPN/Clash Mi) + Developer Mode, HP jangan dikunci.")
+        log(pairingExists ? "Pairing file: ada" : "Pairing file: belum ada (deteksi file di folder SkyXi atau pairing dari HP ini)")
+        detectFiles()
     }
 
     func log(_ text: String) {
@@ -51,6 +68,32 @@ final class ProbeModel: ObservableObject {
     }
 
     // MARK: - Pairing
+
+    /// Cara Code2Video: pairing file dipindah ke Files > On My iPhone > SkyXi,
+    /// app mendeteksinya sendiri. File picker iOS tidak bisa diandalkan di HP xel
+    /// (file tampil tapi tidak bisa dipilih), jadi deteksi folder jalur utamanya.
+    func detectFiles() {
+        let fm = FileManager.default
+        let docs = URL.documentsDirectory
+        let urls = (try? fm.contentsOfDirectory(
+            at: docs,
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        detectedFiles = urls.compactMap { url in
+            guard url.lastPathComponent != "pairing.plist",
+                  let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true
+            else { return nil }
+            return DetectedFile(url: url, size: values.fileSize ?? 0)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        log("Deteksi folder SkyXi: \(detectedFiles.count) file\(detectedFiles.isEmpty ? " (pindahkan pairing file ke Files > On My iPhone > SkyXi, lalu deteksi lagi)" : ": " + detectedFiles.map(\.name).joined(separator: ", "))")
+    }
+
+    func useDetected(_ file: DetectedFile) {
+        importPairing(from: file.url)
+    }
 
     func importPairing(from url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
